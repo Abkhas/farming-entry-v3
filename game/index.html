@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dawnhold Terraces — a mountain terrace farm at first light</title>
+<!-- The whole game is local: an inline icon keeps the browser from asking for one. -->
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1620; }
+  body { display: flex; align-items: center; justify-content: center; }
+  #stage { display: block; width: 1280px; height: 720px; transform-origin: center center; }
+  /* Announced by screen readers, never painted. */
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1280" height="720" aria-label="Dawnhold Terraces: a terraced mountain farm at dawn. Work the plots with the hoe, watering can, seed pouch and sickle, keep animals fed, and sell the harvest at the mist market."></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

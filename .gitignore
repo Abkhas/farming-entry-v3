@@ -1,0 +1,3 @@
+# Build output: main.ts writes game/ and screenshots/ here and the dossier beside them.
+out/
+node_modules/
