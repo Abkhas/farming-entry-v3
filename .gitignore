@@ -1,3 +1,5 @@
 # Build output: main.ts writes game/ and screenshots/ here and the dossier beside them.
 out/
 node_modules/
+# The transcript bundle the kit builds and the site uploads; it is not entry content.
+transcripts.tar.gz
