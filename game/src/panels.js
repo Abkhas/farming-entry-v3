@@ -10,12 +10,13 @@ import { SEASON_DAYS, energyCeiling, nextLevelXp } from './state.js';
 import { fmt, buySeed, buyTier, buyAnimal, buyFeed, craftFeed, xpProgress, priceOf } from './economy.js';
 import { feedNeeded, stockCarp } from './farm.js';
 import { SEASON_GOAL, SEASON_PACE } from './daycycle.js';
+import { EVENTS } from './calendar.js';
 import { type } from './ui.js';
 
 export const PANELS = {
   office: { x: 112, y: 96, w: 1056, h: 536, title: 'FARM OFFICE' },
   pens: { x: 240, y: 150, w: 800, h: 430, title: 'THE PENS' },
-  report: { x: 260, y: 120, w: 760, h: 480, title: 'SEASON REPORT' },
+  report: { x: 260, y: 120, w: 760, h: 500, title: 'SEASON REPORT' },
 };
 
 function btn(x, y, w, h, id, label, enabled = true) {
@@ -328,7 +329,7 @@ function drawReport(ctx, game) {
     { label: 'Keep hens, buffalo and goats', done: ANIMAL_ORDER.every((id) => game.animals[id] > 0) },
   ];
   checks.forEach((c, i) => {
-    const y = p.y + 238 + i * 34;
+    const y = p.y + 238 + i * 32;
     ctx.fillStyle = c.done ? 'rgba(143, 214, 160, 0.16)' : 'rgba(255,255,255,0.05)';
     ctx.beginPath();
     ctx.roundRect(p.x + 28, y, 420, 28, 6);
@@ -336,6 +337,26 @@ function drawReport(ctx, game) {
     type(ctx, c.done ? '✓' : '·', p.x + 42, y + 19, 15, c.done ? '#9fe0a0' : '#7d938f', '700');
     type(ctx, c.label, p.x + 62, y + 19, 12.5, c.done ? '#e6f1ec' : '#8fa8a3', '600');
   });
+
+  // What the Market Day lever actually did: the two most recent takings, and the ×1.5 rule.
+  const marketDays = EVENTS.filter((e) => e.kind === 'market').map((e) => e.day);
+  const takings = game.ledger.dayLog.filter((e) => marketDays.includes(e.day) && e.earned > 0);
+  ctx.fillStyle = 'rgba(240, 180, 90, 0.10)';
+  ctx.beginPath();
+  ctx.roundRect(p.x + 476, p.y + 200, 256, 84, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(240, 180, 90, 0.35)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  type(ctx, 'MARKET DAY ×1.5', p.x + 494, p.y + 222, 12, '#f0b45a', '700');
+  if (takings.length > 0) {
+    const recent = takings.slice(-2).reverse().map((e) => `d${e.day} ${fmt(e.earned)}g`).join(' · ');
+    type(ctx, recent, p.x + 494, p.y + 245, 13, '#ffe6bd', '700');
+    type(ctx, 'every stall sale that day paid +50%', p.x + 494, p.y + 265, 10.5, '#a9c3bd', '500');
+  } else {
+    type(ctx, 'no Market Day closed yet', p.x + 494, p.y + 245, 12, '#8fa8a3', '500');
+    type(ctx, 'hold stock for the next one', p.x + 494, p.y + 263, 10.5, '#8fa8a3', '500');
+  }
 
   // The ribbon: only when the goal is actually met.
   const ribbons = [
@@ -345,10 +366,59 @@ function drawReport(ctx, game) {
     ['level', `${game.level}`],
   ];
   ribbons.forEach(([label, value], i) => {
-    const x = p.x + 476;
-    const y = p.y + 238 + i * 46;
-    type(ctx, label, x, y + 12, 11, '#7d938f', '700');
-    type(ctx, value, x, y + 32, 17, '#ffe6bd', '700');
+    const x = p.x + 476 + (i % 2) * 130;
+    const y = p.y + 300 + Math.floor(i / 2) * 44;
+    type(ctx, label, x, y + 12, 10.5, '#7d938f', '700');
+    type(ctx, value, x, y + 31, 15, '#ffe6bd', '700');
+  });
+
+  // The revenue curve: every day the ledger closed, with the Market Days marked.
+  const series = game.ledger.dayLog.map((e) => ({ day: e.day, earned: e.earned }));
+  if (game.ledger.earnedToday > 0) series.push({ day: game.day, earned: game.ledger.earnedToday });
+  const peak = Math.max(1, ...series.map((s) => s.earned));
+  const chart = { x: p.x + 28, y: p.y + 374, w: p.w - 56, h: 58 };
+  const gx = chart.x;
+  const gy = chart.y + 18;
+  const gw = chart.w;
+  const gh = chart.h - 18;
+  type(ctx, 'DAILY REVENUE', gx, chart.y + 11, 11, '#f0c98a', '700');
+  type(ctx, `day ${series[0].day} – ${series[series.length - 1].day} · peak ${fmt(peak)}g`,
+    gx + gw, chart.y + 11, 10.5, '#7d938f', '500', 'right');
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+  ctx.beginPath();
+  ctx.roundRect(gx, gy, gw, gh, 4);
+  ctx.fill();
+  const px = (i) => gx + (series.length <= 1 ? 0 : (i / (series.length - 1)) * gw);
+  const py = (v) => gy + gh - 3 - (v / peak) * (gh - 6);
+  for (const day of marketDays) {
+    const i = series.findIndex((s) => s.day === day);
+    if (i < 0) continue;
+    ctx.strokeStyle = 'rgba(240, 180, 90, 0.45)';
+    ctx.setLineDash([2, 3]);
+    ctx.beginPath();
+    ctx.moveTo(px(i), gy);
+    ctx.lineTo(px(i), gy + gh);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.beginPath();
+  series.forEach((s, i) => (i === 0 ? ctx.moveTo(px(i), py(s.earned)) : ctx.lineTo(px(i), py(s.earned))));
+  ctx.lineTo(gx + gw, gy + gh);
+  ctx.lineTo(gx, gy + gh);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(240, 201, 138, 0.14)';
+  ctx.fill();
+  ctx.strokeStyle = '#ffd98a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  series.forEach((s, i) => (i === 0 ? ctx.moveTo(px(i), py(s.earned)) : ctx.lineTo(px(i), py(s.earned))));
+  ctx.stroke();
+  series.forEach((s, i) => {
+    if (!marketDays.includes(s.day)) return;
+    ctx.fillStyle = '#f0b45a';
+    ctx.beginPath();
+    ctx.arc(px(i), py(s.earned), 3.5, 0, Math.PI * 2);
+    ctx.fill();
   });
 
   if (goalMet) {
@@ -368,7 +438,7 @@ function drawReport(ctx, game) {
   }
 
   type(ctx, `plots working ${game.plots.filter((pl) => pl.tier < game.terracesOpen && pl.crop).length} · animals ${Object.values(game.animals).reduce((a, b) => a + b, 0)} · sold ${Object.values(game.ledger.sold).reduce((a, b) => a + b, 0)} units`,
-    p.x + 28, p.y + p.h - 60, 12, '#a9c3bd', '600');
+    p.x + 28, p.y + p.h - 52, 12, '#a9c3bd', '600');
   smallButton(ctx, close, '#8fd6a0');
 }
 

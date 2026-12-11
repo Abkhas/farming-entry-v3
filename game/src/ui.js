@@ -106,8 +106,29 @@ function drawTopBar(ctx, game) {
   type(ctx, `${fmt(game.coins)}g`, 830, 34, 30, '#ffd98a', '700');
   type(ctx, `earned today +${fmt(game.ledger.earnedToday)}g`, 832, 52, 12, '#9fb7b2', '500');
 
-  type(ctx, `day ${game.day}`, 1258, 26, 12, '#9fb7b2', '700', 'right');
-  type(ctx, `${SEASON_DAYS - game.day} days left`, 1258, 44, 14, '#ffe6bd', '700', 'right');
+  // The lever: the next day the stall pays half again, what waiting is worth, and how long.
+  const today = eventOn(game.day);
+  const marketToday = today?.kind === 'market';
+  const hold = holdValue(game);
+  const days = Math.max(0, hold.day - game.day);
+  ctx.fillStyle = 'rgba(240, 180, 90, 0.10)';
+  ctx.beginPath();
+  ctx.roundRect(992, 8, 274, 48, 8);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(240, 180, 90, 0.42)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  type(ctx, marketToday ? 'MARKET DAY ×1.5 · TODAY' : `MARKET DAY ×1.5 · in ${days} days`,
+    1254, 24, 13, '#f0b45a', '700', 'right');
+  if (marketToday) {
+    type(ctx, 'the stall pays half again all day', 1254, 39, 11.5, '#9fe0a0', '600', 'right');
+    type(ctx, 'sell the barn at the peak', 1254, 52, 10.5, '#e6f1ec', '500', 'right');
+  } else if (hold.gain > 0) {
+    type(ctx, `sell now ${fmt(hold.now)}g → hold ${fmt(hold.later)}g`, 1254, 39, 11.5, '#e6f1ec', '600', 'right');
+    type(ctx, `waiting pays +${fmt(hold.gain)}g`, 1254, 52, 10.5, '#9fe0a0', '600', 'right');
+  } else {
+    type(ctx, 'barn empty — cut, then hold for the peak', 1254, 39, 11, '#8fa8a3', '500', 'right');
+  }
 }
 
 function drawCalendar(ctx, game) {

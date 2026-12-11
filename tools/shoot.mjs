@@ -539,16 +539,18 @@ for (let day = 1; day < SHOOT_DAY; day += 1) await playDay(day);
 
 /* -------------------------------------------------- the four frames, one state */
 
-// Morning of the shoot day: the day's work, but the barn keeps the harvest so the stall
-// box carries a real sell-now-or-hold number and the order rows show progress.
-const cover = open().find((p) => ripe(p) && p.crop === 'cloudtea')
-  ?? open().find((p) => ripe(p) && p.crop === 'frostmelon')
-  ?? open().find((p) => ripe(p));
-
-await harvestAll(cover);
-await buySeedsAndPlant();
+// Morning of the shoot day: feed and water, then cut a few ripe rows into the barn so the
+// stall carries real sell-now-or-hold numbers. Everything else stays standing, so the
+// cover shows the season's crops rather than a field of fresh sprouts.
 await pensWork();
 await waterAll();
+
+const standing = open().filter((p) => ripe(p));
+const cover = standing.find((p) => p.tier === 0 && p.crop === 'dewpea')
+  ?? standing.find((p) => p.tier === 0)
+  ?? standing[0];
+const basket = standing.filter((p) => p !== cover).slice(0, 6);
+for (const plot of basket) await cut(plot);
 
 async function shoot(name, quality = 92) {
   let q = quality;
@@ -564,16 +566,9 @@ async function shoot(name, quality = 92) {
   }
 }
 
-// Cover: a real cut on the last ripe bush, so the farmer is mid-swing and the barn fills.
+// Cover: a real cut on the front terrace, so the farmer is mid-swing and the barn fills.
 if (cover) {
-  await holdTool('sickle');
-  await click(cover.cx, cover.cy);
-  if (cover.crop) {
-    addXp(CROPS[cover.crop].xp);
-    hold(cover.crop, 1);
-    cover.growth = CROPS[cover.crop].days - (CROPS[cover.crop].regrow ?? CROPS[cover.crop].days);
-    if (!CROPS[cover.crop].regrow) cover.crop = null;
-  }
+  await cut(cover);
   await sleep(140);
 }
 await shoot('01-terraces-at-dawn.jpg');
